@@ -1,47 +1,51 @@
 # Anamnesis
 
-Anamnesis is a Python library for agent memory. It tracks the exact source revisions a result depends on. Change a map from A3 to A4 and the sheet needs rebuilding. Can you still use the legend?
+Anamnesis is a Python library for agent memory. It reconstructs decisions from their history, tracks which results depend on them, and checks whether the evidence still supports a claim.
+
+Your agent supplies [structured records](API.md). You keep your existing storage and search. Anamnesis runs locally with no model calls or runtime dependencies.
+
+## What survives a correction?
+
+Your agent just classified 10,000 examples. You asked for accuracy. You meant F1.
+
+![The model and data are unchanged, so keep the predictions. Switching from accuracy to F1 means only the score needs recomputing.](examples/metric.svg)
+
+The expensive part is already done. Record the inputs to each result and you can check what needs to run again.
+
+```python
+inputs = ["model", "data"]
+predictions = run.derive(inputs)
+scoring = inputs + ["metric"]
+score = run.derive(scoring)
+
+# After switching to F1
+predictions.current(revised)  # True
+score.current(revised)        # False
+```
+
+Anamnesis compares the exact source revisions behind each input. It can only check dependencies you record.
+
+## Why track sources?
+
+**Decisions.** A “yes” only makes sense alongside the [proposal it accepts](examples/changes.py). Anamnesis keeps both messages linked.
+
+**Handoffs.** You ask for A, switch to B, then ask for A again. A worker reports “A finished.” The [request ID](examples/aba.py) tells you which A it finished.
+
+**Research.** Two papers report the same effect. If they used the same participants, the finding can stand while the [claim of independent replication](API.md#combine-evidence) needs review.
 
 ## Try it
 
-With Git, Python 3.10+ and `venv` on macOS or Linux, run
+Run the [full example](examples/metric.py) from the repo root with Python 3.10+ on macOS or Linux.
 
 ```sh
-git clone https://github.com/abhaymettu/anamnesis.git
-cd anamnesis
 python3 -m venv .venv
 .venv/bin/python -m pip install .
-.venv/bin/python examples/changes.py
+.venv/bin/python examples/metric.py
 ```
 
 ```text
-key | Label every stop | m1+m2
-print | Wait for the proof | m3
-size | A4 | m5
-Reuse sheet? False
-Reuse legend? True
+Predictions   reuse
+Score         recompute
 ```
 
-The [seven source records](examples/changes.py) include an offer, a one-word “Yes”, a hold on printing, a size change and a late report that the old sheet is ready. The offer supplies the wording. The reply accepts it. You can follow both links.
-
-The sheet depends on two fields. The legend depends on one. Here’s the check from the example, using its `history` list.
-
-```python
-from anamnesis import project
-
-first = project("map", history, before=5)
-sheet = first.derive(["size", "key"])
-legend = first.derive(["key"])
-current = project("map", history)
-
-assert not sheet.current(current)
-assert legend.current(current)
-```
-
-Remove `target="m4"` from the late report. It now appears in `current.reports` because the library can’t tell which sheet it describes. Supply verified speakers, fields, links and event order. Keep the originals. Anamnesis has no database, model calls or authority to act.
-
-[Run A → Run B → Run A](examples/aba.py) shows why identical instructions can still refer to different requests.
-
-[The research example](examples/study.py) checks a different dependency. If one measurement used the wrong target, another may still support the claim. A replication needs both.
-
-[API and limits](API.md) · [Reproducible comparisons](comparison/README.md) · [Credits](CREDITS.md) · [Apache-2.0](LICENSE)
+[API](API.md) · [Comparisons and known misses](comparison/README.md) · [Credits](CREDITS.md) · [Apache 2.0](LICENSE)
