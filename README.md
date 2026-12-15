@@ -19,8 +19,8 @@ scoring = inputs + ["metric"]
 score = run.derive(scoring)
 
 # After switching to F1
-predictions.current(revised)  # True
-score.current(revised)        # False
+predictions.current(revised) # True
+score.current(revised)       # False
 ```
 
 Anamnesis compares the exact source revisions behind each input. It can only check dependencies you record.
@@ -31,7 +31,7 @@ Anamnesis compares the exact source revisions behind each input. It can only che
 
 **Handoffs.** You ask for A, switch to B, then ask for A again. A worker reports “A finished.” The [request ID](examples/aba.py) tells you which A it finished.
 
-**Research.** Two papers report the same effect. If they used the same participants, the finding can stand while the [claim of independent replication](API.md#combine-evidence) needs review.
+**Research.** Two papers report the same effect. If they used the same participants, the finding can stand while the [claim of independent replication](API.md#combine-evidence) needs review. [Recheck one paper](examples/repair.py) and Anamnesis updates the results that depend on how you read it.
 
 ## Try it
 

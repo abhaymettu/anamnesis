@@ -44,3 +44,38 @@ Call `assess(balance, design, given, exposed, retry=None)` on one verified recor
 `resolve(goal, steps, read)` takes a mapping of named steps and a function returning one `Finding` per terminal ID. Have `read` return `Finding("unavailable")` for missing evidence. Keep sources in the caller's snapshot keyed by that ID. The result maps every reached ID to its finding, including unsuccessful branches. No unrelated branch is read. Cycles and repeated children in one step are rejected.
 
 Use `("all", "a", "b")` for required components, `any` for sufficient alternatives, `agree` for judgments about the same claim and `replicate` for positive results whose groups must also be disjoint. Disjoint labels alone cannot establish statistical independence. Successful alternatives contribute the union of their groups, so a replication over alternatives can require unnecessary repair. [The comparison](comparison/README.md) shows the exact failing case.
+
+## Repair a reading
+
+Two papers have different titles. A reader recorded the second title as its sample ID. Both papers still say `R-42`. Checking their file hashes alone leaves the mistake in place.
+
+Run `.venv/bin/python examples/repair.py`. The [example](examples/repair.py) keeps a third paper as a separate source of support.
+
+```text
+replication use -> repair
+effect use -> use
+reason shared samples or source
+rechecked south replication effect
+```
+
+```python
+before = track("effect", steps, read)
+incident = before.challenge("south", "contradiction", "overlap-1")
+after = before.repair(incident, papers.get, verify)
+```
+
+**You supply** the dependency graph, stable source IDs, exact original bytes, initial findings and a reason to check one of them. `read(key)` returns `Reading.capture(ref, raw_bytes, finding)`. Use a distinct key for each interpretation. Keep sources, dates, access rules and durable history in your own system. Use a consistent snapshot for each call.
+
+**Anamnesis** runs `resolve` once and indexes the reachable edges. On a challenge it calls your `reopen(ref)` for just that reference, compares the bytes with the recorded SHA-256 and calls `verify(key, raw_bytes)` only on a match. The verifier must check the meaning against the original evidence. In this example it reads the cohort field. Anamnesis cannot discover a mislabeled cohort on its own.
+
+| Check | History status | Current leaf |
+| --- | --- | --- |
+| `reopen` returns `None` | `missing` | `unavailable` |
+| Different bytes | `changed` | `repair`. Bind the new version in a fresh snapshot. |
+| `verify` returns `None` | `unresolved` | `review` |
+| `verify` returns a `review` or `unavailable` finding | `unresolved` | The returned finding |
+| Other verified finding | `confirmed` or `corrected` | The returned finding |
+
+Pick `contradiction`, `correction` or `failed_reuse` as the cause. Give each incident a unique ID. Replaying an incident against its resulting snapshot returns the same object without calling either function. Use a new ID to check again, including after a missing source returns. A conflicting ID or a delayed challenge against a replaced reading raises `ValueError`. A callback exception propagates and leaves the original snapshot intact.
+
+Inspect `after.history[-1]` for the challenge, its prior finding, the result, and the `rechecked` and `changed` keys. Only dependents of changed findings need evaluation. A route can lose support while an alternative survives. The new snapshot copies the findings map and appends to history, so size each graph to the work in question. No decision, hold, permission or source is edited. Preserve the returned snapshot or replay its inputs to carry repairs across processes.
