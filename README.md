@@ -1,12 +1,16 @@
 # Anamnesis
 
-Anamnesis tracks **which results an AI agent can reuse** when its instructions change.
+Anamnesis is a Python library for agent memory. It reconstructs decisions from their history, tracks which results depend on them, and checks whether the evidence still supports a claim.
+
+Your agent supplies [structured records](API.md). You keep your existing storage and search. Anamnesis runs locally with no model calls or runtime dependencies.
+
+## What survives a correction?
 
 Your agent just classified 10,000 examples. You asked for accuracy. You meant F1.
 
 ![The model and data are unchanged, so keep the predictions. Switching from accuracy to F1 means only the score needs recomputing.](examples/metric.svg)
 
-Keep the predictions. Recompute the score. To make that distinction, record what each result depends on when you compute it.
+The expensive part is already done. Record the inputs to each result and you can check what needs to run again.
 
 ```python
 inputs = ["model", "data"]
@@ -19,13 +23,15 @@ predictions.current(revised)  # True
 score.current(revised)        # False
 ```
 
-Anamnesis compares the exact [source revisions](API.md#replay-one-item) behind those inputs. The check runs locally with no model calls or database. It can only check dependencies you record.
+Anamnesis compares the exact source revisions behind each input. It can only check dependencies you record.
 
 ## Why track sources?
 
-**Two identical requests can mean different work.** You ask for A, switch to B, then ask for A again. A worker reports “A finished.” The [request ID](examples/aba.py) tells you which A it finished.
+**Decisions.** A “yes” only makes sense alongside the [proposal it accepts](examples/changes.py). Anamnesis keeps both messages linked.
 
-**Two papers can describe one experiment.** If they share a sample, Anamnesis can keep the finding and flag the [replication claim](API.md#combine-evidence) for review.
+**Handoffs.** You ask for A, switch to B, then ask for A again. A worker reports “A finished.” The [request ID](examples/aba.py) tells you which A it finished.
+
+**Research.** Two papers report the same effect. If they used the same participants, the finding can stand while the [claim of independent replication](API.md#combine-evidence) needs review.
 
 ## Try it
 
